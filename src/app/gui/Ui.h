@@ -521,6 +521,9 @@ inline bool BeginTabItem(const Msg& m, ImGuiTabItemFlags flags = 0) {
 inline bool CollapsingHeader(const Msg& m, ImGuiTreeNodeFlags flags = 0) {
     return ImGui::CollapsingHeader(detail::label(m), flags);
 }
+inline bool CollapsingHeaderRaw(const char* id, ImGuiTreeNodeFlags flags = 0) {
+    return ImGui::CollapsingHeader(id, flags);
+}
 inline bool TreeNode(const Msg& m) { return ImGui::TreeNode(detail::label(m)); }
 inline bool TreeNodeEx(const Msg& m, ImGuiTreeNodeFlags flags) {
     return ImGui::TreeNodeEx(detail::label(m), flags);

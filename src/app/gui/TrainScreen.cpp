@@ -77,6 +77,8 @@ void GuiApp::launch_training(const TrainConfig& cfg, const std::string& preset) 
     set_ss_env("UNREG_LOG", "");
     write_run_settings(_train_log);
     _train_clock = ProgressClock{};
+    _capture.ffmpeg = _ffmpeg_exe.empty() ? std::string("ffmpeg") : _ffmpeg_exe;
+    _runner.set_capture(_capture);
     _runner.start_training(cfg, preset, log_file.string());
 }
 
@@ -311,6 +313,8 @@ void GuiApp::draw_train_settings() {
         }
         if (!parse_settings_equal(parse_before, _cfg)) _parse_dirty = true;
     }
+
+    draw_capture_panel();
 
     // ---- controls + metrics ----
     ui::SeparatorText(msg::section_training);
