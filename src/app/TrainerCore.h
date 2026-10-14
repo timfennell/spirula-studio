@@ -294,6 +294,7 @@ public:
     void load_region();
     RegionCameras build_region_cameras() const;
     void setup_region();
+    void setup_void_stop();
 
     // Create the output dir, dump config.json, reset + seed the engine,
     // set up the DataManager and bilagrid/PPISP. Requires load_dataset().

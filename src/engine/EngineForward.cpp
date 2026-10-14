@@ -7,6 +7,7 @@
 #include "engine/EngineState.h"
 
 #include "core/Env.h"
+#include "backend/api/VoidStop.h"
 
 #include <algorithm>
 #include <cmath>
@@ -569,6 +570,13 @@ void forward_3dgs(
     DeviceTensor3D<int32_t> last_ids;
     DeviceTensor3D<float> render_median;
 
+    // Voids block light: armed by a training step for this forward only.
+    if (engine().fwd.void_w > 0)
+        backend::void_stop() = {(uint64_t)engine().fwd.void_depth.data_ptr(),
+                                engine().fwd.void_w, engine().fwd.void_h};
+    engine().fwd.void_w = engine().fwd.void_h = 0;
+    if (stochastic) backend::void_stop() = {};  // the stochastic raster has no stop
+
     if (stochastic) {
         const int kind = !engine_primitive_eval3d(primitive) ? 0 : primitive == "2dgs" ? 2 : 1;
         auto [r, rTs] = rasterize_stochastic_fwd(
@@ -614,6 +622,8 @@ void forward_3dgs(
             dist_type, output_median, output_depth, score);
         renders = r; render_Ts = rTs; last_ids = lids; render_median = med; distortions = dist;
     }
+
+    backend::void_stop() = {};
 
     engine().fwd.renders = renders;
     engine().fwd.rgb_fmt = PixelFormat::F32;

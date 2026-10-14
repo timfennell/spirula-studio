@@ -314,6 +314,7 @@ void GuiApp::draw_train_settings() {
         if (!parse_settings_equal(parse_before, _cfg)) _parse_dirty = true;
     }
 
+    draw_keep_out_panel();
     draw_capture_panel();
 
     // ---- controls + metrics ----
