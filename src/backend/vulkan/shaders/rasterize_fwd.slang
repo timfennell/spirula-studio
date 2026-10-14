@@ -98,7 +98,7 @@ struct RasterFwd2dParams {
     uint32_t macro_log2;
     uint32_t out_depth_on;  // 0: nothing reads the depth, out_depth unbound
     float kernel_cut;  // Primitive3DGS::kernel_vis: > 0 cut and renormalized, 0 gaussian
-    uint32_t _pad0;
+    uint32_t void_wh;  // kVoidStop: void map width | height << 16; void depths ride in out_median
 };
 
 [shader("compute")]
@@ -130,6 +130,16 @@ void rasterize_fwd_2d(uint3 wg: SV_GroupID, uint tid: SV_GroupThreadID,
     float median_depth = 0.0f;
     float median_prev_z = 0.0f;
     float median_prev_T = 1.0f;
+
+    // Voids block light: the ray ends where it enters a void, so splats
+    // behind it (the far wall) cannot cover for a see-through near wall.
+    float void_z = 3.0e38f;
+    if (kVoidStop != 0 && inside) {
+        uint void_w = p.void_wh & 0xffffu, void_h = p.void_wh >> 16;
+        uint vx = min(j * void_w / p.width, void_w - 1);
+        uint vy = min(i * void_h / p.height, void_h - 1);
+        void_z = p.out_median[(image_id * void_h + vy) * void_w + vx];
+    }
 
     // C = sum_j w_j c_j (raw) and S = sum_j w_j c_j^2 (RGB_D channels)
     float3 pix_rgb = float3(0.0f);
@@ -212,6 +222,11 @@ void rasterize_fwd_2d(uint3 wg: SV_GroupID, uint tid: SV_GroupThreadID,
             if (done)
                 continue;
             Frag2d f = _batch_2d[t];
+            if (kVoidStop != 0 && f.depth >= void_z) {
+                done = true;
+                InterlockedAdd(_done_count, 1);
+                continue;
+            }
 
             // FragmentFwd::evaluate_alpha(px, py)
             float2 delta = float2(f.xy.x - px, f.xy.y - py);
@@ -608,3 +623,7 @@ const int kNormal = 0;
 // Declared last: spec IDs follow declaration order (see dist_spec.slang).
 [SpecializationConstant]
 const int kDistortion = 0;
+// Voids block light (2D entry only), spec ID 8: the void depths ride in
+// p.out_median and their size in p.void_wh; read only when this is 1.
+[SpecializationConstant]
+const int kVoidStop = 0;

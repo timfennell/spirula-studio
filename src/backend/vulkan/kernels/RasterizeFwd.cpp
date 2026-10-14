@@ -8,6 +8,7 @@
 #include <kernels/raster/RasterizationFwd.cuh>
 #include <kernels/raster/RasterizationEval3DFwd.cuh>
 
+#include "backend/api/VoidStop.h"
 #include "backend/vulkan/kernels/KernelCommon.h"
 
 namespace {
@@ -22,7 +23,7 @@ struct RasterFwd2dParams {
     uint32_t I, n_isects, width, height, tile_width, tile_height, macro_log2;
     uint32_t out_depth_on;
     float kernel_cut;
-    uint32_t _pad0;
+    uint32_t void_wh;  // void map width | height << 16
 };
 static_assert(sizeof(RasterFwd2dParams) == 11 * 8 + 10 * 4,
               "params layout must match the slang struct");
@@ -183,6 +184,17 @@ launch_raster_2d_fwd(
     p.dist_depth = (uint64_t)std::get<1>(o.distortions).data_ptr();
     p.out_median = (uint64_t)o.render_median.data_ptr();
     p.score_io = score_io(score, gaussian_ids, num_splats);
+    // Voids block light, one shot: the stop applies to this forward only.
+    // The params block is full (128 bytes), so the void depths ride in the
+    // out_median slot, which training forwards never use.
+    const backend::VoidStop vs = backend::void_stop();
+    backend::void_stop() = {};
+    const bool void_stop = !output_median && vs.depth != 0 && vs.width > 0 &&
+                           vs.height > 0 && vs.width < 65536 && vs.height < 65536;
+    if (void_stop) {
+        p.out_median = vs.depth;
+        p.void_wh = vs.width | (vs.height << 16);
+    }
     p.I = (uint32_t)batch;
     p.n_isects = (uint32_t)flatten_ids.size();
     p.width = image_width;
@@ -196,7 +208,9 @@ launch_raster_2d_fwd(
     const bool packed = score.enabled() && gaussian_ids.data_ptr();
     backend::vk::SpecList spec{0u, dist_spec(dist_type, false),
                                output_median ? 1u : 0u, packed ? 1u : 0u,
-                               score.enabled() ? 1u : 0u};
+                               score.enabled() ? 1u : 0u,
+                               0u, 0u, 0u,  // 5-7: kSurfel, kNormal, distortion tier
+                               void_stop ? 1u : 0u};  // 8: kVoidStop
     static_assert(sizeof(RasterFwd2dParams) <= 128,
                   "must stay under the push-constant floor");
     dispatch_raster_push("rasterize_fwd.rasterize_fwd_2d", spec,
@@ -302,6 +316,11 @@ launch_raster_eval3d_fwd(
     bool output_depth,
     SplatScoreRender score
 ) {
+    if (backend::void_stop().depth != 0) {
+        backend::void_stop() = {};
+        throw std::runtime_error(
+            "Voids block light needs a 2D primitive (3dgs or mip), not 3dgut.");
+    }
     const vkk::CamDistSpec cd = vkk::cam_dist_spec(camera_model, distortion, true);
 
     const int64_t batch = tile_offsets.size<0>();

@@ -312,6 +312,8 @@ void GuiApp::draw_train_settings() {
         if (!parse_settings_equal(parse_before, _cfg)) _parse_dirty = true;
     }
 
+    draw_keep_out_panel();
+
     // ---- controls + metrics ----
     ui::SeparatorText(msg::section_training);
     draw_train_controls();

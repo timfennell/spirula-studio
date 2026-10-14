@@ -197,6 +197,7 @@ enum class SaveClass : uint8_t {
   X(IsectFlatB                     , "isect.flat_b",                      SplatXPix, Never) \
   X(IsectTileActive                , "isect.tile_active",                 Image    , Never) \
   X(IsectTileRays                  , "isect.tile_rays",                   Image    , Never) \
+  X(RenderVoidDepth                , "render.void_depth",                 Image    , Never) \
   /* ---- render outputs ---- */ \
   X(RenderTs                       , "render.Ts",                         Image    , Never) \
   X(RenderLastIds                  , "render.last_ids",                   Image    , Never) \

@@ -154,6 +154,7 @@ inline bool train_choice_valid(const std::string& value, const char* choices) {
     X(bool, roi_mask_pixels, true, "dataset", "advanced", "")                \
     X(int, sampling_seed, 0, "dataset", "expert", "")                         \
     X(int, max_resolution, 0, "dataset", "basic", "")                         \
+    X(bool, roi_void_stop, false, "dataset", "advanced", "")                 \
     X(float, train_resolution_divisor, 0.0f, "dataset", "basic", "")         \
     X(std::string, downscale_rounding_mode, "floor", "dataset", "advanced", "floor|ceil|round") \
     X(bool, cache_downscaled_images, true, "dataset", "advanced", "")        \
