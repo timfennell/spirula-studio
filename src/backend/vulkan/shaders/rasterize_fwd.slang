@@ -19,6 +19,7 @@
 
 #include "raster_common.slang"
 #include "dist_spec.slang"
+#include "void_noise.slang"
 
 [SpecializationConstant]
 const int kCameraModel = 0;
@@ -134,12 +135,10 @@ void rasterize_fwd_2d(uint3 wg: SV_GroupID, uint tid: SV_GroupThreadID,
     // Voids block light: the ray ends where it enters a void, so splats
     // behind it (the far wall) cannot cover for a see-through near wall.
     float void_z = 3.0e38f;
-    if (kVoidStop != 0 && inside) {
-        uint void_w = p.void_wh & 0xffffu, void_h = p.void_wh >> 16;
-        uint vx = min(j * void_w / p.width, void_w - 1);
-        uint vy = min(i * void_h / p.height, void_h - 1);
-        void_z = p.out_median[(image_id * void_h + vy) * void_w + vx];
-    }
+    uint void_w = p.void_wh & 0xffffu, void_h = p.void_wh >> 16;
+    if (kVoidStop != 0 && inside)
+        void_z = p.out_median[void_map_index(image_id, void_w, void_h, j, i,
+                                             p.width, p.height)];
 
     // C = sum_j w_j c_j (raw) and S = sum_j w_j c_j^2 (RGB_D channels)
     float3 pix_rgb = float3(0.0f);
@@ -287,7 +286,13 @@ void rasterize_fwd_2d(uint3 wg: SV_GroupID, uint tid: SV_GroupThreadID,
     }
 
     if (i < p.height && j < p.width) {
-        p.out_T[pix_id_global] = T;
+        // A void is opaque and shows noise: the light left at it lands on the
+        // void's colour, and the background sees the pixel covered. The
+        // backward reads that light back from the void buffer.
+        const bool void_hit = kVoidStop != 0 && void_z < 1.0e38f;
+        p.out_T[pix_id_global] = void_hit ? 0.0f : T;
+        if (void_hit)
+            p.out_median[void_light_index(p.I, void_w, void_h, pix_id_global)] = T;
         if (kOutputMedian != 0)
             p.out_median[pix_id_global] = median_depth;
         if (kOutputScore != 0)
@@ -308,6 +313,8 @@ void rasterize_fwd_2d(uint3 wg: SV_GroupID, uint tid: SV_GroupThreadID,
         float invW = 1.0f / max(1.0f - T, 1e-10f);
         float out_depth = (kDistType != 0) ? exp(pix_depth * invW)
                                            : pix_depth * invW;
+        if (void_hit)
+            pix_rgb += T * void_noise_color(p.out_median, image_id, j, i);
         p.out_rgb[3 * pix_id_global + 0] = pix_rgb.x;
         p.out_rgb[3 * pix_id_global + 1] = pix_rgb.y;
         p.out_rgb[3 * pix_id_global + 2] = pix_rgb.z;
