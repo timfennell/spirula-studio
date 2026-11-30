@@ -15,7 +15,6 @@ namespace gui {
 
 namespace {
 
-const ImVec4 kWarn(0.95f, 0.75f, 0.30f, 1.0f);
 
 bool has(const std::vector<std::string>& v, const std::string& s) {
     return std::find(v.begin(), v.end(), s) != v.end();
