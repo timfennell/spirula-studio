@@ -24,7 +24,6 @@ ImU32 blob_colour(int i, int alpha) {
     const ImU32 c = kBlobColours[i % 6];
     return (c & 0x00FFFFFF) | ((ImU32)alpha << 24);
 }
-const ImVec4 kWarn(0.95f, 0.75f, 0.30f, 1.0f);
 
 std::string drawing_path(const std::string& ds) { return (fs::path(ds) / "roi" / "voids.svoid").string(); }
 std::string region_path(const std::string& ds) { return (fs::path(ds) / "roi" / "voids.json").string(); }

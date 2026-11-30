@@ -20,7 +20,6 @@ namespace gui {
 
 namespace {
 
-const ImVec4 kWarn(0.95f, 0.75f, 0.30f, 1.0f);
 const ImVec4 kOk(0.45f, 0.85f, 0.45f, 1.0f);
 constexpr float kKeepOutDecay = 0.7f;
 constexpr float kKeepOutWeight = 1e-4f;
